@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Confounding vs Effect Modification — Interactive Lab</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #0f1630;
+      --muted: #99a2c2;
+      --text: #eef2ff;
+      --accent: #7c9cff;
+      --accent-2: #5eead4;
+      --warn: #fbbf24;
+      --good: #34d399;
+      --bad: #ef4444;
+      --card: #111936;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 16px;
+    }
+
+    /* Light mode (toggled) */
+    .light {
+      --bg: #f7f8fc;
+      --panel: #ffffff;
+      --muted: #495270;
+      --text: #0f172a;
+      --accent: #3157ff;
+      --accent-2: #0ea5e9;
+      --warn: #d97706;
+      --good: #059669;
+      --bad: #dc2626;
+      --card: #ffffff;
+      --shadow: 0 10px 30px rgba(16, 24, 40, .08);
+    }
+
+    html, body {
+      height: 100%;
+    }
+    body {
+      margin: 0;
+      font: 16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 700px at 20% -10%, rgba(124,156,255,.25), transparent 60%),
+                  radial-gradient(900px 600px at 120% 10%, rgba(94,234,212,.2), transparent 60%),
+                  var(--bg);
+      color: var(--text);
+    }
+
+    .app {
+      max-width: 1100px;
+      margin: 32px auto 96px;
+      padding: 0 16px;
+    }
+
+    .header {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .title {
+      font-size: clamp(1.4rem, 1.2rem + 1.2vw, 2.1rem);
+      font-weight: 800;
+      letter-spacing: .2px;
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+    }
+
+    .title .badge {
+      font-size: .75rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,.15);
+      background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(0,0,0,.05));
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform .12s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease;
+      box-shadow: var(--shadow);
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn.primary {
+      border-color: transparent;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: white;
+      box-shadow: 0 8px 24px rgba(124,156,255,.35);
+    }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(120px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .tab-btn {
+      white-space: nowrap;
+      text-align: center;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(0,0,0,.04));
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .2s ease;
+      user-select: none;
+    }
+    .tab-btn.active {
+      border-color: transparent;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: white;
+      box-shadow: 0 8px 24px rgba(124,156,255,.3);
+      transform: translateY(-1px);
+    }
+
+    .section {
+      display: none;
+      margin-top: 16px;
+      animation: in .35s ease;
+    }
+    .section.active { display: block; }
+
+    @keyframes in {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .card h3 { margin: 0 0 8px; font-size: 1.05rem; }
+    .muted { color: var(--muted); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(124,156,255,.12);
+      border: 1px solid rgba(124,156,255,.25);
+      color: var(--text);
+      font-weight: 700;
+      font-size: .8rem;
+    }
+
+    .def-grid { grid-template-columns: repeat(3, 1fr); }
+
+    .def-item { position: relative; overflow: hidden; }
+    .def-item:hover .shine { transform: translateX(140%); }
+    .shine {
+      position: absolute; inset: 0 -40% 0 auto;
+      width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.08), transparent);
+      transform: translateX(-140%);
+      transition: transform .8s ease;
+      pointer-events: none;
+    }
+
+    .badge-kb { font-size: .75rem; opacity: .85; }
+
+    .svg-box { display:flex; justify-content:center; align-items:center; padding: 6px; }
+
+    /* Data tables */
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: 8px 10px; text-align: right; border-bottom: 1px dashed rgba(255,255,255,.08); }
+    th:first-child, td:first-child { text-align: left; }
+    thead th { text-transform: uppercase; letter-spacing: .04em; font-size: .75rem; color: var(--muted); }
+
+    .kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+    .kpi .num { font-size: 1.2rem; font-weight: 800; }
+
+    .explain { background: linear-gradient(180deg, rgba(124,156,255,.09), rgba(124,156,255,.05)); border: 1px dashed rgba(124,156,255,.35); padding: 12px; border-radius: 12px; }
+
+    .scenario-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+    .scenario-tabs .chip { padding: 8px 12px; border-radius: 999px; border:1px solid rgba(255,255,255,.15); cursor: pointer; font-weight: 700; }
+    .scenario-tabs .chip.active { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: white; border-color: transparent; box-shadow: 0 8px 24px rgba(124,156,255,.25); }
+
+    .legend { display:flex; align-items:center; gap:10px; font-size:.9rem; flex-wrap: wrap; }
+    .swatch { width: 12px; height: 12px; border-radius: 2px; background: var(--accent); display:inline-block; }
+    .swatch.sec { background: var(--accent-2); }
+
+    .row { display:flex; gap:12px; flex-wrap:wrap; }
+
+    .toggle {
+      display: inline-flex; align-items:center; gap:10px; cursor:pointer; font-weight:700;
+    }
+    .toggle input { appearance: none; width: 46px; height: 26px; background: rgba(255,255,255,.15); border-radius: 999px; position: relative; outline: none; transition: background .2s ease; }
+    .toggle input::after { content:""; position:absolute; inset: 3px auto 3px 3px; width:20px; height:20px; border-radius:50%; background:white; transition: transform .2s ease; }
+    .toggle input:checked { background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+    .toggle input:checked::after { transform: translateX(20px); }
+
+    .note { font-size: .9rem; color: var(--muted); }
+
+    .quiz {
+      display:grid; gap:12px; margin-top:12px;
+    }
+    .quiz .option { padding: 10px 12px; border-radius: 12px; border:1px solid rgba(255,255,255,.15); cursor:pointer; transition:all .2s ease; }
+    .quiz .option.correct { border-color: rgba(52, 211, 153, .6); background: rgba(52, 211, 153, .08); }
+    .quiz .option.wrong { border-color: rgba(239, 68, 68, .6); background: rgba(239, 68, 68, .08); }
+
+    .foot { text-align:center; margin-top: 28px; color: var(--muted); font-size: .9rem; }
+
+    @media (max-width: 900px) {
+      .def-grid { grid-template-columns: 1fr; }
+      .tabs { grid-template-columns: repeat(3, 1fr); }
+      .kpi { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="header">
+      <div class="title">Confounding vs Effect Modification <span class="badge">interactive lab</span></div>
+      <div class="toolbar">
+        <button class="btn" id="modeBtn" title="Toggle light/dark">🌗 Mode</button>
+        <button class="btn primary" id="resetBtn" title="Reset all scenarios">↺ Reset</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="tabs" id="tabs">
+        <div class="tab-btn active" data-tab="definitions">Definitions</div>
+        <div class="tab-btn" data-tab="visual">Visual</div>
+        <div class="tab-btn" data-tab="scenarios">Scenarios</div>
+        <div class="tab-btn" data-tab="calculator">Calculator</div>
+        <div class="tab-btn" data-tab="quiz">Quiz</div>
+        <div class="tab-btn" data-tab="cheatsheet">Cheat‑sheet</div>
+      </div>
+
+      <!-- DEFINITIONS -->
+      <section class="section active" id="definitions">
+        <div class="grid def-grid">
+          <div class="card def-item">
+            <div class="shine"></div>
+            <h3>Confounding <span class="pill">Bias • Remove it</span></h3>
+            <p class="muted">A third variable is associated with <b>both the exposure and the outcome</b>, creating a spurious or distorted association. Proper control (e.g., stratification or regression adjustment) brings the estimate toward the truth.</p>
+            <div class="explain note">Mnemonic: <b>Co</b>nfounding = a variable is <b>co</b>nnected to exposure & outcome → distorts.</div>
+          </div>
+          <div class="card def-item">
+            <div class="shine"></div>
+            <h3>Effect modification <span class="pill">Heterogeneity • Describe it</span></h3>
+            <p class="muted">The <b>true effect</b> of the exposure differs across levels of another variable (e.g., stronger in smokers than nonsmokers). This is not a bias; we should report stratum‑specific effects or include an interaction term.</p>
+            <div class="explain note">Mnemonic: <b>Mo</b>dification = effect <b>mo</b>rphs by subgroup.</div>
+          </div>
+          <div class="card def-item">
+            <div class="shine"></div>
+            <h3>Adjustment vs Stratification <span class="pill">Methods</span></h3>
+            <p class="muted"><b>Stratification</b> splits data by levels of a variable to examine subgroup effects. <b>Adjustment</b> controls for variables (e.g., via regression or Mantel–Haenszel) to estimate the association as if groups were similar on those variables.</p>
+            <div class="row" style="margin-top:8px">
+              <span class="pill">Mantel–Haenszel OR</span>
+              <span class="pill">Logistic regression</span>
+              <span class="pill">Interaction term</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISUAL -->
+      <section class="section" id="visual">
+        <div class="grid" style="grid-template-columns: repeat(2, 1fr);">
+          <div class="card">
+            <h3>Confounding diagram</h3>
+            <div class="svg-box">
+              <svg width="420" height="230" viewBox="0 0 420 230">
+                <defs>
+                  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"></path>
+                  </marker>
+                </defs>
+                <!-- Exposure → Outcome -->
+                <path d="M 90 110 C 150 110 210 110 270 110" stroke="var(--accent)" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+                <!-- Confounder → Exposure -->
+                <path d="M 210 40 C 160 60 120 80 90 110" stroke="var(--accent-2)" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+                <!-- Confounder → Outcome -->
+                <path d="M 210 40 C 250 70 290 80 340 110" stroke="var(--accent-2)" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+                <!-- Boxes -->
+                <rect x="50" y="90" width="80" height="40" rx="8" fill="var(--card)" stroke="rgba(255,255,255,.15)" />
+                <text x="90" y="115" text-anchor="middle" fill="var(--text)" font-weight="700">Exposure</text>
+
+                <rect x="300" y="90" width="80" height="40" rx="8" fill="var(--card)" stroke="rgba(255,255,255,.15)" />
+                <text x="340" y="115" text-anchor="middle" fill="var(--text)" font-weight="700">Outcome</text>
+
+                <rect x="170" y="20" width="80" height="40" rx="8" fill="var(--card)" stroke="rgba(255,255,255,.15)" />
+                <text x="210" y="45" text-anchor="middle" fill="var(--text)" font-weight="700">Confounder</text>
+              </svg>
+            </div>
+            <p class="muted">A confounder is linked to both exposure and outcome, creating a backdoor path that distorts the crude estimate.</p>
+          </div>
+
+          <div class="card">
+            <h3>Effect modification diagram</h3>
+            <div class="svg-box">
+              <svg width="420" height="230" viewBox="0 0 420 230">
+                <defs>
+                  <marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"></path>
+                  </marker>
+                </defs>
+                <!-- Exposure → Outcome -->
+                <path d="M 90 110 C 150 110 210 110 270 110" stroke="var(--accent)" stroke-width="2.5" fill="none" marker-end="url(#arrow2)"/>
+                <!-- Modifier → arrow (shown as dashed to arrow midpoint) -->
+                <path d="M 210 40 C 210 70 210 90 210 110" stroke="var(--warn)" stroke-width="2.5" fill="none" stroke-dasharray="6 6" marker-end="url(#arrow2)"/>
+                <!-- Boxes -->
+                <rect x="50" y="90" width="80" height="40" rx="8" fill="var(--card)" stroke="rgba(255,255,255,.15)" />
+                <text x="90" y="115" text-anchor="middle" fill="var(--text)" font-weight="700">Exposure</text>
+
+                <rect x="300" y="90" width="80" height="40" rx="8" fill="var(--card)" stroke="rgba(255,255,255,.15)" />
+                <text x="340" y="115" text-anchor="middle" fill="var(--text)" font-weight="700">Outcome</text>
+
+                <rect x="170" y="20" width="120" height="40" rx="8" fill="var(--card)" stroke="rgba(255,255,255,.15)" />
+                <text x="230" y="45" text-anchor="middle" fill="var(--text)" font-weight="700">Effect modifier</text>
+              </svg>
+            </div>
+            <p class="muted">An effect modifier changes the strength/direction of the exposure → outcome effect (a true interaction). The arrow points to the <i>relationship</i>, not directly to outcome.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCENARIOS -->
+      <section class="section" id="scenarios">
+        <div class="card">
+          <div class="scenario-tabs" id="scenarioTabs"></div>
+          <div id="scenarioHost"></div>
+        </div>
+      </section>
+
+      <!-- CALCULATOR -->
+      <section class="section" id="calculator">
+        <div class="grid" style="grid-template-columns: 1.1fr .9fr;">
+          <div class="card">
+            <h3>Quick 2×2 Calculator</h3>
+            <p class="muted">Enter cell counts to compute crude OR/RR and 95% CI. Use the scenario editor above for stratified (Mantel–Haenszel) estimates.</p>
+            <table>
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>Disease (+)</th>
+                  <th>Disease (−)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><b>Exposed</b></td>
+                  <td><input id="a" type="number" min="0" value="30" style="width:100px"></td>
+                  <td><input id="b" type="number" min="0" value="70" style="width:100px"></td>
+                </tr>
+                <tr>
+                  <td><b>Unexposed</b></td>
+                  <td><input id="c" type="number" min="0" value="20" style="width:100px"></td>
+                  <td><input id="d" type="number" min="0" value="80" style="width:100px"></td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="row" style="margin-top:12px">
+              <button class="btn primary" id="calcBtn">Compute</button>
+              <button class="btn" id="clearBtn">Clear</button>
+            </div>
+            <div class="kpi" id="calcOut"></div>
+          </div>
+          <div class="card">
+            <h3>Interpretation tips</h3>
+            <ul class="muted">
+              <li><b>Confounding</b>: crude OR ≠ adjusted OR; after proper adjustment the estimate moves toward the stratum‑specific values (often toward 1.0).</li>
+              <li><b>Effect modification</b>: stratum‑specific ORs differ (sometimes opposite directions). Report them; pooling can mislead.</li>
+              <li><b>Both</b>: the variable is imbalanced (confounding) <i>and</i> the stratum‑specific effects differ (modification). Show both: report stratum effects and state the crude was confounded.</li>
+            </ul>
+            <div class="explain note">95% CI for OR uses <code>SE = √(1/a+1/b+1/c+1/d)</code> on the log scale.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- QUIZ -->
+      <section class="section" id="quiz">
+        <div class="grid" style="grid-template-columns: 1fr 1fr;">
+          <div class="card">
+            <h3>Mini‑quiz 1</h3>
+            <p class="muted">Crude OR = 2.0 (significant). After adjusting for age, OR = 1.05 (NS). What is age here?</p>
+            <div class="quiz" data-answer="A">
+              <div class="option" data-key="A">A. A confounder</div>
+              <div class="option" data-key="B">B. An effect modifier</div>
+              <div class="option" data-key="C">C. A collider</div>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Mini‑quiz 2</h3>
+            <p class="muted">RR of treatment on outcome is 0.6 in men and 1.0 in women. Best description?</p>
+            <div class="quiz" data-answer="B">
+              <div class="option" data-key="A">A. Confounding by sex</div>
+              <div class="option" data-key="B">B. Effect modification by sex</div>
+              <div class="option" data-key="C">C. Selection bias</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CHEAT SHEET -->
+      <section class="section" id="cheatsheet">
+        <div class="card">
+          <h3>Cheat‑sheet & reporting</h3>
+          <div class="grid" style="grid-template-columns: repeat(3, 1fr);">
+            <div>
+              <h4>Confounding</h4>
+              <ul class="muted">
+                <li>Associated with exposure and outcome</li>
+                <li>Distorts crude estimate</li>
+                <li>Address with stratification / regression</li>
+                <li>Report adjusted effect</li>
+              </ul>
+            </div>
+            <div>
+              <h4>Effect modification</h4>
+              <ul class="muted">
+                <li>True heterogeneity of effect</li>
+                <li>Identify via stratum‑specific estimates or interaction</li>
+                <li>Report stratum‑specific effects</li>
+              </ul>
+            </div>
+            <div>
+              <h4>Both</h4>
+              <ul class="muted">
+                <li>Imbalance + heterogeneity</li>
+                <li>Show stratified results</li>
+                <li>Explain why crude was misleading</li>
+              </ul>
+            </div>
+          </div>
+          <p class="note">Scenarios below are didactic and mirror patterns described in epidemiology teaching (coffee–smoking–lung cancer; aspirin–sex–MI; asbestos–smoking–lung cancer).</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="foot">Toggle <b>Mode</b> for light/dark.</div>
+  </div>
+
+  <script>
+    // --- STATE ---
+    const $ = (sel, root=document) => root.querySelector(sel);
+    const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+    const SCENARIOS = {
+      confounding: {
+        key: 'confounding',
+        title: 'Coffee → Lung Cancer (confounded by smoking)',
+        description: 'Coffee drinkers seem to have higher lung cancer risk, but smokers are over‑represented among coffee drinkers and smoking drives risk. Within smoking strata, coffee has ~no effect.',
+        factorLabel: 'Smoking',
+        strata: [
+          {
+            name: 'Smokers',
+            table: { a: 288, b: 1312, c: 72, d: 328 }, // OR ~ 1.00
+          },
+          {
+            name: 'Non‑smokers',
+            table: { a: 4, b: 396, c: 16, d: 1584 }, // OR ~ 1.00
+          }
+        ],
+        crude: { a: 292, b: 1708, c: 88, d: 1912 }, // OR >> 1 (spurious)
+        notes: 'Crude suggests harm (coffee → cancer), but Mantel–Haenszel adjusted OR ≈ 1.0; stratum‑specific ORs ≈ 1.0. Classic confounding.'
+      },
+      em: {
+        key: 'em',
+        title: 'Aspirin → MI (effect modified by sex)',
+        description: 'Aspirin reduces MI in men but not in women. No imbalance assumed; pooled effect hides heterogeneity.',
+        factorLabel: 'Sex',
+        strata: [
+          { name: 'Men', table: { a: 70, b: 930, c: 100, d: 900 } }, // OR ~0.68
+          { name: 'Women', table: { a: 50, b: 950, c: 50, d: 950 } },  // OR ~1.00
+        ],
+        crude: null,
+        notes: 'Report stratum‑specific effects (or fit interaction). Pooling obscures real differences; this is not a bias.'
+      },
+      both: {
+        key: 'both',
+        title: 'Asbestos → Lung Cancer (smoking = confounder + modifier)',
+        description: 'Smokers are over‑represented among asbestos‑exposed workers (confounding) and asbestos greatly amplifies risk in smokers (effect modification).',
+        factorLabel: 'Smoking',
+        strata: [
+          { name: 'Smokers', table: { a: 350, b: 350, c: 30, d: 270 } },   // OR >> 1
+          { name: 'Non‑smokers', table: { a: 6, b: 294, c: 7, d: 693 } },  // OR ~ 2
+        ],
+        crude: { a: 356, b: 644, c: 37, d: 963 },
+        notes: 'Crude OR is inflated by both imbalance and synergy. Stratified ORs differ (EM), and smoking is also imbalanced (confounding).' 
+      }
+    };
+
+    // --- UTILITIES ---
+    function orFrom(a,b,c,d){ return (a*d)/(b*c); }
+    function rrFrom(a,b,c,d){ return (a/(a+b)) / (c/(c+d)); }
+    function ciOR(a,b,c,d){
+      const OR = orFrom(a,b,c,d);
+      const se = Math.sqrt(1/a + 1/b + 1/c + 1/d);
+      const lo = Math.exp(Math.log(OR) - 1.96*se);
+      const hi = Math.exp(Math.log(OR) + 1.96*se);
+      return { OR, lo, hi };
+    }
+    function mhOR(strata){
+      // Mantel–Haenszel common odds ratio
+      let num=0, den=0;
+      for(const s of strata){
+        const {a,b,c,d} = s.table;
+        const N = a+b+c+d;
+        num += (a*d)/N;
+        den += (b*c)/N;
+      }
+      return num/den;
+    }
+
+    function fmt(x, digits=2){
+      if(!isFinite(x)) return '—';
+      return Number(x).toFixed(digits);
+    }
+
+    function kpiHTML(label, value, sub){
+      return `<div class="card"><div class="muted">${label}</div><div class="num">${value}</div>${sub?`<div class="note">${sub}</div>`:''}</div>`
+    }
+
+    // --- RENDER SCENARIOS ---
+    const scenarioTabs = $('#scenarioTabs');
+    const scenarioHost = $('#scenarioHost');
+
+    function renderScenarioTabs(){
+      scenarioTabs.innerHTML = Object.values(SCENARIOS).map((s, i)=>`<div class="chip ${i===0?'active':''}" data-key="${s.key}">${s.title}</div>`).join('');
+    }
+
+    function tableEditorHTML(key, s){
+      return `
+        <div class="card" style="margin-top:10px">
+          <h3 style="margin:0 0 6px">${s.title}</h3>
+          <p class="muted" style="margin:0 0 8px">${s.description}</p>
+          <div class="legend" style="margin-bottom:8px">
+            <span class="swatch"></span> Exposed &nbsp;&nbsp; <span class="swatch sec"></span> Unexposed &nbsp;&nbsp; <span class="pill">Factor: ${s.factorLabel}</span>
+          </div>
+          ${s.crude ? `
+          <div class="card" style="background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02)); margin-bottom:10px">
+            <h4 style="margin:0 0 6px">Crude (ignoring ${s.factorLabel})</h4>
+            ${twoByTwoTable(`${key}-crude`, s.crude)}
+          </div>` : ''}
+
+          ${s.strata.map((st, idx)=>`
+            <div class="card" style="margin: 8px 0;">
+              <h4 style="margin:0 0 6px">Stratum: ${st.name}</h4>
+              ${twoByTwoTable(`${key}-stratum-${idx}`, st.table)}
+            </div>
+          `).join('')}
+
+          <div class="explain" style="margin-top:8px">
+            <b>Explanation:</b> ${s.notes}
+          </div>
+        </div>
+      `;
+    }
+
+    function twoByTwoTable(idBase, t){
+      const {a,b,c,d} = t;
+      return `
+        <table data-id="${idBase}">
+          <thead>
+            <tr><th></th><th>Disease (+)</th><th>Disease (−)</th><th class="muted">OR (95% CI)</th><th class="muted">RR</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>Exposed</b></td>
+              <td><input type="number" min="0" value="${a}" data-cell="a" style="width:90px"></td>
+              <td><input type="number" min="0" value="${b}" data-cell="b" style="width:90px"></td>
+              <td rowspan="2" data-out="or" style="text-align:center; font-weight:700"></td>
+              <td rowspan="2" data-out="rr" style="text-align:center; font-weight:700"></td>
+            </tr>
+            <tr>
+              <td><b>Unexposed</b></td>
+              <td><input type="number" min="0" value="${c}" data-cell="c" style="width:90px"></td>
+              <td><input type="number" min="0" value="${d}" data-cell="d" style="width:90px"></td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+    }
+
+    function attachTableHandlers(root){
+      $$('table', root).forEach(tbl=>{
+        const outOR = $('[data-out="or"]', tbl);
+        const outRR = $('[data-out="rr"]', tbl);
+        function recalc(){
+          const a = +$('[data-cell="a"]', tbl).value || 0;
+          const b = +$('[data-cell="b"]', tbl).value || 0;
+          const c = +$('[data-cell="c"]', tbl).value || 0;
+          const d = +$('[data-cell="d"]', tbl).value || 0;
+          if(a>0 && b>0 && c>0 && d>0){
+            const {OR, lo, hi} = ciOR(a,b,c,d);
+            outOR.textContent = `${fmt(OR)} (${fmt(lo)}–${fmt(hi)})`;
+          } else {
+            outOR.textContent = '—';
+          }
+          if((a+b)>0 && (c+d)>0){
+            outRR.textContent = fmt(rrFrom(a,b,c,d));
+          } else {
+            outRR.textContent = '—';
+          }
+        }
+        recalc();
+        $$('input[type="number"]', tbl).forEach(inp=>inp.addEventListener('input', recalc));
+      });
+    }
+
+    function renderScenario(key){
+      const s = SCENARIOS[key];
+      scenarioHost.innerHTML = tableEditorHTML(key, s);
+      attachTableHandlers(scenarioHost);
+
+      // Render KPIs below: stratum ORs and MH OR
+      const kpi = document.createElement('div');
+      kpi.className = 'kpi';
+
+      // Stratum specific
+      let hetero = [];
+      for(const st of s.strata){
+        const {a,b,c,d} = st.table;
+        const {OR, lo, hi} = ciOR(a,b,c,d);
+        hetero.push(OR);
+        kpi.innerHTML += kpiHTML(`${st.name} OR`, fmt(OR), `${fmt(lo)}–${fmt(hi)}`);
+      }
+
+      // MH if multiple strata
+      if(s.strata?.length){
+        const ormh = mhOR(s.strata);
+        kpi.innerHTML += kpiHTML('Mantel–Haenszel OR', fmt(ormh), 'Adjusted across strata');
+      }
+
+      // Crude
+      if(s.crude){
+        const {a,b,c,d} = s.crude;
+        const {OR, lo, hi} = ciOR(a,b,c,d);
+        kpi.innerHTML += kpiHTML('Crude OR', fmt(OR), `${fmt(lo)}–${fmt(hi)}`);
+      }
+
+      scenarioHost.appendChild(kpi);
+    }
+
+    function initScenarios(){
+      renderScenarioTabs();
+      // default
+      renderScenario('confounding');
+
+      scenarioTabs.addEventListener('click', (e)=>{
+        const chip = e.target.closest('.chip');
+        if(!chip) return;
+        $$('.chip', scenarioTabs).forEach(c=>c.classList.remove('active'));
+        chip.classList.add('active');
+        renderScenario(chip.dataset.key);
+      });
+    }
+
+    // --- TABS ---
+    function initTabs(){
+      const tabs = $('#tabs');
+      tabs.addEventListener('click', (e)=>{
+        const btn = e.target.closest('.tab-btn');
+        if(!btn) return;
+        $$('.tab-btn', tabs).forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        const key = btn.dataset.tab;
+        $$('.section').forEach(sec=>sec.classList.remove('active'));
+        $('#'+key).classList.add('active');
+      });
+    }
+
+    // --- CALCULATOR ---
+    function initCalc(){
+      const a=$('#a'), b=$('#b'), c=$('#c'), d=$('#d');
+      const out=$('#calcOut');
+      function compute(){
+        const A=+a.value||0, B=+b.value||0, C=+c.value||0, D=+d.value||0;
+        if(A>0 && B>0 && C>0 && D>0){
+          const or = ciOR(A,B,C,D);
+          const rr = rrFrom(A,B,C,D);
+          out.innerHTML = '';
+          out.innerHTML += kpiHTML('Odds ratio', fmt(or.OR), `${fmt(or.lo)}–${fmt(or.hi)} (95% CI)`);
+          out.innerHTML += kpiHTML('Risk ratio', fmt(rr));
+          out.innerHTML += kpiHTML('Risk diff (pp)', fmt((A/(A+B) - C/(C+D))*100));
+        } else {
+          out.innerHTML = '<div class="note">Enter positive counts in all cells to compute metrics.</div>';
+        }
+      }
+      $('#calcBtn').addEventListener('click', compute);
+      $('#clearBtn').addEventListener('click', ()=>{ a.value=b.value=c.value=d.value=''; out.innerHTML=''; });
+      compute();
+    }
+
+    // --- QUIZ ---
+    function initQuiz(){
+      $$('.quiz').forEach(q=>{
+        q.addEventListener('click', (e)=>{
+          const opt = e.target.closest('.option');
+          if(!opt) return;
+          const correct = q.dataset.answer;
+          $$('.option', q).forEach(o=>o.classList.remove('correct','wrong'));
+          if(opt.dataset.key === correct){ opt.classList.add('correct'); }
+          else { opt.classList.add('wrong'); }
+        });
+      });
+    }
+
+    // --- MODE & RESET ---
+    function initChrome(){
+      $('#modeBtn').addEventListener('click', ()=>{
+        document.body.classList.toggle('light');
+      });
+      $('#resetBtn').addEventListener('click', ()=>{
+        // Re-render current scenario fresh
+        const active = $('.chip.active')?.dataset.key || 'confounding';
+        renderScenario(active);
+        initCalc();
+      });
+    }
+
+    // Boot
+    initTabs();
+    initScenarios();
+    initCalc();
+    initQuiz();
+    initChrome();
+  </script>
+</body>
+</html>
